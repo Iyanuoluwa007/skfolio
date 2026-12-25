@@ -639,6 +639,28 @@ class TestExposureICSummary:
         assert (df["hit_rate"] >= 0.0).all()
         assert (df["hit_rate"] <= 1.0).all()
 
+    def test_hit_rate_ignores_undefined_ic(self, factor_model, monkeypatch):
+        ic = np.array(
+            [
+                [np.nan, np.nan, 0.1, 0.1],
+                [np.nan, np.nan, -0.1, 0.2],
+                [0.1, np.nan, 0.1, 0.3],
+                [-0.1, np.nan, 0.0, 0.4],
+            ]
+        )
+        monkeypatch.setattr(FactorModel, "_ic", lambda self, **kwargs: (ic, 0))
+        df = factor_model.exposure_ic_summary()
+        np.testing.assert_allclose(df["hit_rate"], [0.5, np.nan, 0.5, 1.0])
+
+    def test_hit_rate_with_missing_exposures(self, factor_model):
+        exposures = factor_model.exposures.copy()
+        exposures[:20, :, 0] = np.nan
+        df = replace(factor_model, exposures=exposures).exposure_ic_summary()
+        expected = factor_model.select_observations(
+            slice(20, None)
+        ).exposure_ic_summary()
+        pd.testing.assert_frame_equal(df, expected)
+
     def test_families_filter(self, factor_model_with_families):
         df = factor_model_with_families.exposure_ic_summary(families="style")
         assert df.shape[0] == 3
@@ -1003,6 +1025,24 @@ class TestPlotExposureDispersion:
 
         for trace_bmk, trace_eq in zip(fig_bmk.data, fig_eq.data, strict=True):
             np.testing.assert_allclose(trace_bmk.y, trace_eq.y, atol=1e-12)
+
+    @pytest.mark.parametrize("missing", [0, 1])
+    def test_missing_dates_are_factor_specific(self, factor_model, missing):
+        exposures = factor_model.exposures.copy()
+        exposures[:5, :, missing] = np.nan
+        kwargs = dict(families=None, cs_weighting=CSWeighting.IDENTITY)
+        expected = [
+            np.array(trace.y)
+            for trace in factor_model.plot_exposure_dispersion(**kwargs).data
+        ]
+        expected[missing][:5] = np.nan
+
+        fig = replace(factor_model, exposures=exposures).plot_exposure_dispersion(
+            **kwargs
+        )
+
+        for trace, values in zip(fig.data, expected, strict=True):
+            np.testing.assert_allclose(trace.y, values)
 
 
 class TestPlotExposureStability:

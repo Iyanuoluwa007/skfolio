@@ -1977,7 +1977,11 @@ class FactorModel:
             mean_ic = np.nanmean(ic, axis=0)
             std_ic = np.nanstd(ic, axis=0, ddof=1)
             ic_ir = safe_divide(mean_ic, std_ic, fill_value=np.nan)
-            hit_rate = np.nanmean(ic > 0, axis=0)
+            hit_rate = safe_divide(
+                np.sum(ic > 0, axis=0),
+                np.sum(np.isfinite(ic), axis=0),
+                fill_value=np.nan,
+            )
 
         return pd.DataFrame(
             {
@@ -2284,7 +2288,7 @@ class FactorModel:
         )
         cs_var = np.sum(normalized_weights * centered_exposures**2, axis=1)
         cs_std = np.sqrt(cs_var)
-        cs_std[weight_sum[:, 0, 0] == 0] = np.nan
+        cs_std[weight_sum[:, 0, :] == 0] = np.nan
 
         df = pd.DataFrame(cs_std, index=self.observations, columns=factor_names)
 
