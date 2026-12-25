@@ -2281,7 +2281,7 @@ of approximately [0.0049, 0.0135]. See
 
 .. include:: ../_static/factor_model/tables/alpha_eval_portfolio_summary.inc.rst
 
-The portfolios earn an annualized information ratio above 1.7 with substantial
+The portfolios earn an annualized information ratio of about 0.8 with substantial
 turnover, gross of any trading friction. Whether such a signal can be monetized
 depends on transaction costs, borrow costs, market impact and turnover
 constraints, which enter at the optimization step and are covered in

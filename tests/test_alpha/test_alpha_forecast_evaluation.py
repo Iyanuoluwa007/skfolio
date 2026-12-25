@@ -403,6 +403,50 @@ class TestAlphaForecastEvaluation:
             2.0 * period_quantile["annualized_ir"],
         )
 
+    @pytest.mark.parametrize("holding_period", [5, 21])
+    @pytest.mark.parametrize("evaluation_step", [None, 1])
+    def test_annualized_stats_do_not_depend_on_holding_period(
+        self, holding_period, evaluation_step
+    ):
+        """A portfolio without trades has the same statistics at any horizon."""
+        rng = np.random.default_rng(0)
+        n_observations, n_assets = 10_000, 10
+        returns = np.linspace(-5e-4, 5e-4, n_assets) + rng.normal(
+            scale=0.01, size=(n_observations, n_assets)
+        )
+        panel = AssetPanel(
+            fields={
+                _IDIO_RETURNS: returns,
+                "signal": np.tile(
+                    np.arange(n_assets, dtype=float), (n_observations, 1)
+                ),
+            },
+            observations=np.arange(n_observations),
+            asset_names=np.array([f"asset_{i}" for i in range(n_assets)]),
+        )
+
+        def evaluate(**kwargs):
+            return alpha_forecast_evaluation(
+                _fixed_signal_alpha(),
+                panel,
+                n_forward_periods=1,
+                quantiles=(0.2,),
+                **kwargs,
+            )
+
+        expected = evaluate(holding_period=1)
+        evaluation = evaluate(
+            holding_period=holding_period, evaluation_step=evaluation_step
+        )
+
+        columns = ["annualized_mean", "annualized_vol", "annualized_ir"]
+        for summary in ("portfolio_summary", "quantile_summary"):
+            np.testing.assert_allclose(
+                getattr(evaluation, summary)()[columns],
+                getattr(expected, summary)()[columns],
+                rtol=0.1,
+            )
+
     def test_simple_portfolios_use_200_percent_gross(self):
         """Simple alpha portfolio returns use 100% long and 100% short exposure."""
         panel = _perfect_forecast_panel()
